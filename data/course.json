@@ -1,0 +1,20 @@
+{
+  "comment": "地点名とラベル。実際の走行線は tools/build_course.mjs が、案内線 (data/drawn_route.json) に沿わせつつ PLATEAU の道路面 (tran) の上を通るよう探索して data/course_path.json に出力する。",
+  "origin": { "lat": 34.8033, "lon": 132.8548 },
+  "baseElevation": 150,
+  "roadWidth": 18,
+  "viaductHeight": 13,
+
+  "waypoints": [
+    { "name": "三次駅", "en": "Miyoshi Sta.",                 "lat": 34.80330, "lon": 132.85480, "label": true },
+    { "name": "三次市役所", "short": "市役所", "en": "Miyoshi City Hall", "lat": 34.80585, "lon": 132.85230, "label": true },
+    { "name": "巴橋", "en": "Tomoe Bridge",                   "lat": 34.80736, "lon": 132.84827, "label": true },
+    { "name": "三次本通り", "short": "本通り", "en": "Miyoshi Hondori", "lat": 34.81100, "lon": 132.84790, "label": true },
+    { "name": "三次もののけミュージアム", "short": "もののけ", "en": "Miyoshi Mononoke Museum", "lat": 34.81510, "lon": 132.84440, "label": true },
+    { "name": "尾関山公園", "short": "尾関山", "en": "Ozekiyama Park", "lat": 34.81500, "lon": 132.84070, "label": true },
+    { "name": "祝橋", "en": "Iwai Bridge",                    "lat": 34.81000, "lon": 132.84080, "label": true },
+    { "name": "国道54号", "en": "Route 54",                   "lat": 34.80560, "lon": 132.83800 },
+    { "name": "ことぶき橋", "en": "Kotobuki Bridge",           "lat": 34.80240, "lon": 132.83990, "label": true },
+    { "name": "十日市", "en": "Tokaichi",                     "lat": 34.80310, "lon": 132.84930, "label": true }
+  ]
+}
