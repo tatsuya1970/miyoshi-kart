@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Track } from './track';
 import type { Input } from './input';
 import { clamp, lerp } from './geo';
+import { Kit, cormorantGeometry, cormorantWingGeometry } from './figures';
 
 export type ItemType = 'mushroom' | 'banana' | 'shell' | 'star';
 
@@ -19,6 +20,12 @@ export interface RacerDef {
   accent: number;
   isPlayer: boolean;
   skill: number; // 0..1
+  /**
+   * 乗り手の姿。無ければヘルメットの人。
+   *   mononoke: 一つ目で角の生えたもののけ
+   *   ukai:     烏帽子に腰蓑の鵜匠。カートの鼻先に鵜が乗り、加速すると羽ばたく
+   */
+  rider?: 'mononoke' | 'ukai';
 }
 
 export class Kart {
@@ -29,6 +36,8 @@ export class Kart {
   frontWheels: THREE.Group[] = [];
   driftSparks: THREE.Points | null = null;
   starLight: THREE.PointLight | null = null;
+  /** 鼻先に乗った鵜の翼 (rider が ukai のとき) */
+  birdWings: THREE.Object3D[] = [];
 
   x = 0; z = 0; y = 0;
   heading = 0; // rad, 0 = +x
@@ -98,13 +107,51 @@ export class Kart {
     const wheelCol = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), chrome); wheelCol.rotation.z = 0.6; wheelCol.position.set(0.45, 0.95, 0); g.add(wheelCol);
     const sw = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 6, 16), dark); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0; sw.position.set(0.62, 1.12, 0); sw.rotation.z = 0.6; g.add(sw);
     // ドライバー
-    const skin = new THREE.MeshPhongMaterial({ color: 0xf1c8a0 });
-    const suit = new THREE.MeshPhongMaterial({ color: this.def.accent });
+    const rider = this.def.rider;
+    const skin = new THREE.MeshPhongMaterial({ color: rider === 'mononoke' ? 0x8f86c9 : 0xf1c8a0 });
+    const suit = new THREE.MeshPhongMaterial({ color: rider === 'ukai' ? 0x24324f : this.def.accent });
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), suit); torso.position.set(-0.55, 1.05, 0); g.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), skin); head.position.set(-0.5, 1.6, 0); g.add(head);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat); cap.position.set(-0.5, 1.62, 0); g.add(cap);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), bodyMat); brim.position.set(-0.25, 1.65, 0); g.add(brim);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(rider === 'mononoke' ? 0.36 : 0.32, 14, 12), skin); head.position.set(-0.5, 1.6, 0); g.add(head);
     for (const s of [1, -1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.14), suit); arm.position.set(-0.05, 1.1, s * 0.32); arm.rotation.z = -0.3; g.add(arm); }
+    // 頭まわりの飾り。頂点色の部品をまとめて 1 つにする (星のときに光らせるので材質はカートごとに作る)
+    const deco = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30 });
+    if (rider === 'mononoke') {
+      // 一つ目と 2 本の角、にやりと笑う口
+      g.add(new THREE.Mesh(new Kit()
+        .add(new THREE.SphereGeometry(0.19, 12, 10), 0xffffff, [-0.17, 1.66, 0], [0, 0, 0], [0.5, 1, 1])
+        .add(new THREE.SphereGeometry(0.09, 10, 8), 0x1a1010, [-0.09, 1.66, 0], [0, 0, 0], [0.5, 1, 1])
+        .add(new THREE.ConeGeometry(0.08, 0.32, 8), 0xf2e6c8, [-0.55, 1.98, 0.17], [0.45, 0, 0])
+        .add(new THREE.ConeGeometry(0.08, 0.32, 8), 0xf2e6c8, [-0.55, 1.98, -0.17], [-0.45, 0, 0])
+        .add(new THREE.BoxGeometry(0.06, 0.06, 0.32), 0x5a1a1f, [-0.16, 1.46, 0])
+        .geometry(), deco));
+    } else if (rider === 'ukai') {
+      // 烏帽子 (後ろへ傾けた黒い帽子) と腰蓑
+      g.add(new THREE.Mesh(new Kit()
+        .add(new THREE.CylinderGeometry(0.1, 0.27, 0.6, 10), 0x15161a, [-0.62, 1.98, 0], [0, 0, 0.55], [1, 1, 0.7])
+        .add(new THREE.BoxGeometry(0.22, 0.05, 0.42), 0x15161a, [-0.8, 2.24, 0], [0, 0, 1.1])   // 折れた先
+        .add(new THREE.CylinderGeometry(0.36, 0.47, 0.42, 14), 0xb79b5e, [-0.55, 0.86, 0])
+        .geometry(), deco));
+      // 鼻先に乗った鵜 (前を向く)。翼は加速するときに広げて羽ばたく (syncMesh)
+      const bird = new THREE.Group();
+      bird.position.set(1.3, 0.73, 0);
+      bird.rotation.y = Math.PI / 2;   // 鵜のモデルは +z が前、カートは +x が前
+      bird.scale.setScalar(0.55);
+      bird.add(new THREE.Mesh(cormorantGeometry('swim'), deco));
+      const wingGeo = cormorantWingGeometry();
+      for (const s of [1, -1]) {
+        const w = new THREE.Group();
+        w.position.set(s * 0.16, 0.25, 0.1);
+        if (s < 0) w.rotation.y = Math.PI;   // 反対側の翼は半回転して使う。羽ばたきは rotation.z
+        w.add(new THREE.Mesh(wingGeo, deco));
+        w.visible = false;
+        bird.add(w);
+        this.birdWings.push(w);
+      }
+      g.add(bird);
+    } else {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat); cap.position.set(-0.5, 1.62, 0); g.add(cap);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), bodyMat); brim.position.set(-0.25, 1.65, 0); g.add(brim);
+    }
     // タイヤ
     const tireGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.3, 14);
     const tireMat = new THREE.MeshPhongMaterial({ color: 0x1a1a1c, shininess: 10 });
@@ -308,6 +355,12 @@ export class Kart {
         }
         pos.needsUpdate = true;
       }
+    }
+    // 鼻先の鵜: 加速・ドリフト中は翼を広げて羽ばたく
+    if (this.birdWings.length) {
+      const flapping = this.boostTimer > 0 || this.drifting !== 0;
+      const a = 0.25 + Math.sin(performance.now() / 55) * 0.55;
+      for (const w of this.birdWings) { w.visible = flapping; w.rotation.z = a; }
     }
     if (this.starLight) {
       this.starLight.intensity = this.starTimer > 0 ? 3 + Math.sin(performance.now() / 60) * 2 : 0;

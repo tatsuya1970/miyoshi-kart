@@ -71,7 +71,7 @@ const JA: Dict = {
   'load.rail': 'JR 芸備線を敷設中...',
   'load.bldg': '建物 {0} 棟を生成中...',
   'load.bldgDone': '建物 {0} 棟を配置 (コース上 {1} 棟を除去)',
-  'load.landmarks': '巴橋のアーチ・鵜飼の舟を配置中...',
+  'load.landmarks': '巴橋のアーチ・鵜飼・もののけを配置中...',
   'load.lod2Shape': 'LOD2 形状を読み込み中...',
   'load.lod2Tex': 'LOD2 テクスチャ {0}/{1}',
   'load.error': 'エラー: {0}（押すと再読み込み）',
@@ -140,6 +140,7 @@ const JA: Dict = {
   'race.finish': 'FINISH!',
   'race.go': 'GO!',
   'race.tram': '踏切に注意!',
+  'race.mononoke': 'からかさおばけに化かされた!',
   'race.soloFallback': '接続が間に合わないので 1 人で走ります',
 
   'q.high': '高 (専用GPU向け)',
@@ -171,7 +172,7 @@ const EN: Dict = {
   'load.rail': 'Laying the JR Geibi Line...',
   'load.bldg': 'Building {0} structures...',
   'load.bldgDone': 'Placed {0} buildings ({1} removed from the course)',
-  'load.landmarks': 'Placing the Tomoe Bridge arches and cormorant-fishing boats...',
+  'load.landmarks': 'Placing the Tomoe Bridge arches, cormorant fishing and yokai...',
   'load.lod2Shape': 'Loading LOD2 geometry...',
   'load.lod2Tex': 'LOD2 textures {0}/{1}',
   'load.error': 'Error: {0} (tap to reload)',
@@ -240,6 +241,7 @@ const EN: Dict = {
   'race.finish': 'FINISH!',
   'race.go': 'GO!',
   'race.tram': 'Watch the level crossing!',
+  'race.mononoke': 'Bewitched by a hopping umbrella yokai!',
   'race.soloFallback': 'Could not connect in time. Racing solo.',
 
   'q.high': 'High (discrete GPU)',

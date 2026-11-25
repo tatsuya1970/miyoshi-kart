@@ -12,7 +12,9 @@ import { InputManager } from './input';
 import { AudioSystem } from './audio';
 import { buildRail, type RailSystem } from './rail';
 import { Parks } from './parks';
-import { buildTomoeBridge, buildUkaiBoats, landmarkBlocksBuilding } from './landmarks';
+import { buildTomoeBridge, landmarkBlocksBuilding } from './landmarks';
+import { Ukai } from './ukai';
+import { Mononoke } from './mononoke';
 import { loadLod2 } from './lod2';
 import { rng, lerp, clamp, assetUrl, WAYPOINTS, llToXZ } from './geo';
 import { resolveQuality, saveQuality, allPresets, type QualityLevel } from './quality';
@@ -29,11 +31,12 @@ installErrorHandlers();
 // 1 周約 6km × 3 周 = 18km (松江版は 9.6km × 2 周、広島版は 7.3km × 2 周)。
 // 1 周が短いので 3 周にして、ほかの街と同じくらいの長さのレースにしてある。
 const LAPS = 3;
-// AI の名前は三次の名物から (稲生物怪録のもののけ、鵜飼、ワニ料理、ピオーネ、鮎、霧の海、唐麺焼)
+// AI の名前は三次の名物から (稲生物怪録のもののけ、鵜飼、ワニ料理、ピオーネ、鮎、霧の海、唐麺焼)。
+// もののけと鵜飼のカートは乗り手の姿も変えてある (kart.ts の rider)
 const RACERS: RacerDef[] = [
   { name: isJa ? 'あなた' : 'You', color: 0xe63946, accent: 0xffffff, isPlayer: true, skill: 1 },
-  { name: isJa ? 'もののけ' : 'Mononoke', color: 0x3d3b5c, accent: 0xffd166, isPlayer: false, skill: 0.95 },
-  { name: isJa ? 'うかい' : 'Ukai', color: 0x3a86ff, accent: 0xffffff, isPlayer: false, skill: 0.85 },
+  { name: isJa ? 'もののけ' : 'Mononoke', color: 0x3d3b5c, accent: 0xffd166, isPlayer: false, skill: 0.95, rider: 'mononoke' },
+  { name: isJa ? 'うかい' : 'Ukai', color: 0x3a86ff, accent: 0xffffff, isPlayer: false, skill: 0.85, rider: 'ukai' },
   { name: isJa ? 'きりのうみ' : 'Kirinoumi', color: 0xe9eef2, accent: 0x2b2d42, isPlayer: false, skill: 0.75 },
   { name: isJa ? 'わに' : 'Wani', color: 0x5b4a2f, accent: 0xffd60a, isPlayer: false, skill: 0.7 },
   { name: isJa ? 'ピオーネ' : 'Pione', color: 0x4a2a6b, accent: 0xf1faee, isPlayer: false, skill: 0.6 },
@@ -274,10 +277,15 @@ async function main() {
   }
   setProgress(0.94, t('load.landmarks'));
   await nextFrame();
+  // 巴橋の下流の鵜飼 (src/ukai.ts) と、もののけミュージアムのまわりのもののけ (src/mononoke.ts)
+  let ukai: Ukai | null = null;
   if (!params.get('nodome')) {
     scene.add(buildTomoeBridge(track));
-    scene.add(buildUkaiBoats(terrain));
+    ukai = new Ukai(terrain, track);
+    scene.add(ukai.group);
   }
+  const mononoke = params.get('nomononoke') ? null : new Mononoke(track);
+  if (mononoke) scene.add(mononoke.group);
   if (!params.get('nopark')) scene.add(parks.build(bData, track));
   scene.add(track.buildMesh());
 
@@ -845,7 +853,7 @@ async function main() {
     karts.forEach((k, i) => { if (i > 0) k.placeAt(track, ahead ? idx + 4 * i : idx - 3 - 6 * i, (i % 2 ? 3.5 : -3.5)); });
     camMode = Number(params.get('cam') ?? 0);
     state = 'race';
-    (window as any).__debug = { track, karts, terrain, scene, camera, rail, THREE };
+    (window as any).__debug = { track, karts, terrain, scene, camera, rail, ukai, mononoke, THREE };
   }
 
   // 初期カメラ (タイトル: 上空から)
@@ -947,6 +955,8 @@ async function main() {
   function simulate(dt: number, pin: typeof idleInput, racing: boolean) {
     if (racing) raceTime += dt;
     rail.update(dt);
+    ukai?.update(dt);
+    mononoke?.update(dt, raceTime, player, camera.position);
     for (const k of karts) {
       // 他人が動かしているカートは受信位置へ寄せるだけ (物理を回すと相手とずれる)
       if (!isLocal(k)) { k.netApply(dt, track); continue; }
@@ -992,6 +1002,17 @@ async function main() {
           k.spinTimer = 1.5; k.drifting = 0; k.speed *= 0.25;
           itemEvents.onHit(k, null);
           if (k.def.isPlayer) hud.showLandmark(t('race.tram'));
+        }
+      }
+    }
+    // 道を跳んで横切るからかさおばけ (尾関山へ向かう直線)。当たり方は気動車と同じく持ち主の画面で決める
+    if (racing && mononoke) {
+      for (const k of karts) {
+        if (k.spinTimer > 0 || k.invincible || !isLocal(k)) continue;
+        if (mononoke.hitKarakasa(k.x, k.z)) {
+          k.spinTimer = 1.2; k.drifting = 0; k.speed *= 0.45;
+          itemEvents.onHit(k, null);
+          if (k.def.isPlayer) hud.showLandmark(t('race.mononoke'));
         }
       }
     }
