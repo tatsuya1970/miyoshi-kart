@@ -360,7 +360,7 @@ async function main() {
 
   // ---- レース状態 ----
   let state: State = 'title';
-  // 発走前の演出 (三次駅を映す → カートの群れを前から映して後ろへ回り込む → 追走カメラへ。introCamera)。
+  // 発走前の演出 (三次駅を映す → スタートへ飛んでカートの群れの前へ → 後ろへ回り込んで追走カメラへ。introCamera)。
   // 呉版と同じ作り。どの画面から発走しても (1 人 / 対戦) 同じ長さなので、対戦でも足並みはそろう。
   // ?nointro=1 で省く
   const INTRO_LEN = 9;
@@ -961,8 +961,8 @@ async function main() {
     }
     // カメラ
     if (state === 'intro') introCamera(introT); else updateCamera(dt, pin.lookBack);
-    // 駅を映しているあいだは、影の範囲 (太陽の影のカメラ) を駅に合わせる (カートの群れから 150m ほど離れているため)
-    updateSun(state === 'intro' && introT < 3 ? station.facade : player.mesh.position);
+    // 演出のあいだは、影の範囲 (太陽の影のカメラ) をカメラが見ている所に合わせる (駅はカートの群れから 150m ほど離れている)
+    updateSun(state === 'intro' ? introFocus : player.mesh.position);
     hud.update(dt, player, karts, raceTime, track, track.labels);
     audio.engineUpdate(Math.abs(player.speed), pin.throttle, player.boostTimer > 0);
     renderer.render(scene, camera);
@@ -1073,27 +1073,35 @@ async function main() {
   const camStiff = Number(params.get('camk') ?? 1);
 
   /**
-   * 発走前の演出のカメラ。t は演出の経過秒 (0 .. INTRO_LEN)。呉版の introCamera と同じ 3 段。
-   *   0-3 秒   三次駅の正面を北の駅前広場から映し、ゆっくり寄る
-   *   3-7.8 秒 カートの群れを前から映し、北の側を回り込んで後ろへ (180 度)
-   *   7.8-9 秒 自分のカートの追走カメラの位置へなめらかにつなぐ
+   * 発走前の演出のカメラ。t は演出の経過秒 (0 .. INTRO_LEN)。三次駅からスタートまでを 1 本の動きでつなぐ。
+   *   0-2.2 秒   三次駅の正面を北の駅前広場から映し、ゆっくり寄る
+   *   2.2-5 秒   駅から離れながら屋根より高く上がり、国道183号に沿って西のスタートへ飛んで、
+   *              カートの群れの前へ下りる。見る所は駅からカートの群れへ少しずつ移す
+   *   5-7.8 秒   カートの群れを前から映し、北の側を回り込んで後ろへ (180 度)
+   *   7.8-9 秒   自分のカートの追走カメラの位置へなめらかにつなぐ
+   * どの区切りでも、カメラは止まった状態から動き出して止まった状態で終わる (ease) ので、つなぎ目で跳ばない。
    * 呉版は駅を背にしたカートを映すが、三次はカートが駅のほう (東) を向いて並び、駅はスタートの
-   * 100〜160m 先の国道183号の南の広場の奥にあって道沿いの建物に隠れる。そこで駅は最初の 3 秒で見せ、
-   * カートは前から映す。国道183号は歩道のすぐ外に 3〜4 階建てが並ぶので、呉版のような半径 32m の円で
-   * 回ると建物の中を通ってしまう。道に沿って長い楕円 (前後 22m・横 12m) にして、横を通るときだけ
-   * 屋根より高く (21m) 上がる。
+   * 100〜160m 先の国道183号の南の広場の奥にあって道沿いの建物に隠れる。そこで駅から飛んでくる形にした。
+   * 国道183号は歩道のすぐ外に 3〜4 階建てが並ぶので、カートのまわりは道に沿って長い楕円 (前後 22m・横 12m) で
+   * 回り、横を通るときだけ屋根より高く (21m) 上がる (呉版のような半径 32m の円だと建物の中を通る)。
    */
   const station = miyoshiStationView(terrain);
+  /** 演出のカメラが見ている所 (太陽の影の範囲をここに合わせる) */
+  const introFocus = new THREE.Vector3();
+  /** 演出の区切り (秒): 駅へ寄り終わる・スタートへ着く・回り終わる */
+  const INTRO_DOLLY = 2.2, INTRO_FLY = 5, INTRO_ORBIT = 7.8;
   function introCamera(t: number) {
     const ease = (u: number) => u * u * (3 - 2 * u);
-    if (t < 3) {
-      // 駅舎は高さ 8m ほどの横長の建物なので、呉駅 (高さ 24m) より近くから低めに映す。
-      // 広場の東 (正面に向かって左) の手前には 3 階建てがあって駅を隠すので、西の側から寄る
-      const u = ease(t / 3);
-      const pos = station.facade.clone().addScaledVector(station.front, lerp(66, 44, u)).addScaledVector(station.right, lerp(16, 3, u));
-      pos.y += lerp(6, 2, u);
-      camera.position.copy(pos);
-      camera.lookAt(station.facade.x + station.right.x * 2, station.facade.y + 1, station.facade.z + station.right.z * 2);
+    // 駅の正面へ寄るカメラ (u = 0..1)。駅舎は高さ 8m ほどの横長の建物なので、呉駅 (高さ 24m) より近くから
+    // 低めに映す。広場の東 (正面に向かって左) の手前には 3 階建てがあって駅を隠すので、西の側から寄る
+    const dolly = (u: number) => station.facade.clone()
+      .addScaledVector(station.front, lerp(66, 44, u)).addScaledVector(station.right, lerp(16, 3, u))
+      .setY(station.facade.y + lerp(6, 2, u));
+    const stationLook = station.facade.clone().addScaledVector(station.right, 2).setY(station.facade.y + 1);
+    if (t < INTRO_DOLLY) {
+      camera.position.copy(dolly(ease(t / INTRO_DOLLY)));
+      introFocus.copy(stationLook);
+      camera.lookAt(introFocus);
       camera.fov = 60; camera.updateProjectionMatrix();
       return;
     }
@@ -1103,27 +1111,45 @@ async function main() {
     c.multiplyScalar(1 / karts.length);
     const fx = Math.cos(player.heading), fz = Math.sin(player.heading);
     const lx = fz, lz = -fx;   // 東を向いているときは北
+    const kartLook = new THREE.Vector3(c.x, c.y + 2.2, c.z);
     const orbit = (u: number) => {
       const a = Math.PI * ease(u);   // 0 = 前、π = 後ろ
       const along = Math.cos(a) * 22, side = Math.sin(a) * 12;
       return new THREE.Vector3(c.x + fx * along + lx * side, c.y + 7 + Math.sin(a) * 14, c.z + fz * along + lz * side);
     };
-    if (t < 7.8) {
-      const u = (t - 3) / 4.8;
+    if (t < INTRO_FLY) {
+      // 駅から少し離れながら上がり (p1)、スタートの手前 30m の上 (p2) から下りて、群れの前 (orbit(0)) に着く
+      // 3 次ベジェ曲線。途中は国道183号の沿道の屋根 (3〜4 階建て) より高い所を通る
+      const u = ease((t - INTRO_DOLLY) / (INTRO_FLY - INTRO_DOLLY));
+      const p0 = dolly(1), p3 = orbit(0);
+      const p1 = p0.clone().addScaledVector(station.front, 15); p1.y += 24;
+      const p2 = p3.clone().add(new THREE.Vector3(fx * 30, 22, fz * 30));
+      const w = 1 - u;
+      camera.position.set(0, 0, 0)
+        .addScaledVector(p0, w * w * w).addScaledVector(p1, 3 * w * w * u)
+        .addScaledVector(p2, 3 * w * u * u).addScaledVector(p3, u * u * u);
+      introFocus.lerpVectors(stationLook, kartLook, u);
+      camera.lookAt(introFocus);
+      camera.fov = lerp(60, 62, u); camera.updateProjectionMatrix();
+      return;
+    }
+    if (t < INTRO_ORBIT) {
+      const u = (t - INTRO_FLY) / (INTRO_ORBIT - INTRO_FLY);
       camera.position.copy(orbit(u));
-      camera.lookAt(c.x, c.y + 2.2, c.z);
+      introFocus.copy(kartLook);
+      camera.lookAt(introFocus);
       camera.fov = 62; camera.updateProjectionMatrix();
       camPos.copy(camera.position);
-      camLook.set(c.x, c.y + 2.2, c.z);
+      camLook.copy(kartLook);
       return;
     }
     // 追走カメラへつなぐ (updateCamera と同じ置き方)
-    const u = ease(Math.min(1, (t - 7.8) / 1.2));
+    const u = ease(Math.min(1, (t - INTRO_ORBIT) / (INTRO_LEN - INTRO_ORBIT)));
     const chase = new THREE.Vector3(player.x - fx * 7.5, player.y + 3.2, player.z - fz * 7.5);
     const look = new THREE.Vector3(player.x + fx * 6, player.y + 1.2, player.z + fz * 6);
-    const from = orbit(1);
-    camPos.copy(from.lerp(chase, u));
-    camLook.copy(new THREE.Vector3(c.x, c.y + 2.2, c.z).lerp(look, u));
+    camPos.copy(orbit(1).lerp(chase, u));
+    camLook.copy(kartLook.lerp(look, u));
+    introFocus.copy(camLook);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     camFov = lerp(62, 68, u);

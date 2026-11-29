@@ -476,10 +476,16 @@ export class Track {
     const postGeo = new THREE.CylinderGeometry(0.25, 0.3, 7.5, 10);
     const postMat = new THREE.MeshLambertMaterial({ color: 0x3a3f47 });
     for (const s of [1, -1]) { const p = new THREE.Mesh(postGeo, postMat); p.position.set(s * halfSpan, 3.75, 0); p.castShadow = true; g.add(p); }
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(halfSpan * 2 + 0.6, height), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-    board.position.set(0, 7.5 - height / 2 + 0.5, 0);
-    board.rotation.y = Math.PI; // 進行方向手前から読めるように
-    g.add(board);
+    // 看板は表と裏の 2 枚にして、どちらから見ても文字が読めるようにする (1 枚を両面で描くと、
+    // 裏から見たとき鏡文字になる。発走前の演出のカメラはスタートの看板を裏から映す)
+    const boardGeo = new THREE.PlaneGeometry(halfSpan * 2 + 0.6, height);
+    const boardMat = new THREE.MeshBasicMaterial({ map: tex });
+    for (const rot of [Math.PI, 0]) {   // π = 進行方向手前から読める面
+      const board = new THREE.Mesh(boardGeo, boardMat);
+      board.position.set(0, 7.5 - height / 2 + 0.5, 0);
+      board.rotation.y = rot;
+      g.add(board);
+    }
     return g;
   }
 }
