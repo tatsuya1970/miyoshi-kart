@@ -9,7 +9,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const logs = [];
 page.on('console', m => logs.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', e => logs.push(`[pageerror] ${e.message}`));
-await page.goto('http://localhost:5184/', { waitUntil: 'load' });
+// 発走前の演出 (9 秒) を省いて、押してすぐカウントダウンにする (下の待ち時間は演出が無い前提)
+await page.goto('http://localhost:5184/?nointro=1', { waitUntil: 'load' });
 // 読み込み完了 (スタートボタン有効化) を待つ
 await page.waitForFunction(() => { const b = document.getElementById('startBtn'); return b && !b.disabled; }, null, { timeout: 180000 });
 await page.screenshot({ path: `${OUT}/01_title.png` });

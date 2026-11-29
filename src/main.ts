@@ -13,6 +13,7 @@ import { AudioSystem } from './audio';
 import { buildRail, type RailSystem } from './rail';
 import { Parks } from './parks';
 import { buildTomoeBridge, landmarkBlocksBuilding } from './landmarks';
+import { buildMiyoshiStation, miyoshiStationView } from './station';
 import { Ukai } from './ukai';
 import { Mononoke, YOKAI_HIT, type AttackEvent } from './mononoke';
 import { loadLod2 } from './lod2';
@@ -45,7 +46,7 @@ const RACERS: RacerDef[] = [
   { name: isJa ? 'からめん' : 'Karamen', color: 0xf4845f, accent: 0x6c757d, isPlayer: false, skill: 0.45 },
 ];
 
-type State = 'loading' | 'title' | 'countdown' | 'race' | 'finish';
+type State = 'loading' | 'title' | 'intro' | 'countdown' | 'race' | 'finish';
 
 /**
  * タイトル画面の画質ボタン。アトラスの解像度が変わるので、切り替えは再読み込みで反映する。
@@ -285,6 +286,8 @@ async function main() {
     ukai = new Ukai(terrain, track);
     scene.add(ukai.group);
   }
+  // 三次駅の駅舎 (src/station.ts)。発走前の演出で最初に映す
+  scene.add(buildMiyoshiStation(terrain));
   const mononoke = params.get('nomononoke') ? null : new Mononoke(track);
   if (mononoke) scene.add(mononoke.group);
   if (!params.get('nopark')) scene.add(parks.build(bData, track));
@@ -357,6 +360,15 @@ async function main() {
 
   // ---- レース状態 ----
   let state: State = 'title';
+  // 発走前の演出 (三次駅を映す → カートの群れを前から映して後ろへ回り込む → 追走カメラへ。introCamera)。
+  // 呉版と同じ作り。どの画面から発走しても (1 人 / 対戦) 同じ長さなので、対戦でも足並みはそろう。
+  // ?nointro=1 で省く
+  const INTRO_LEN = 9;
+  let introT = 0;
+  const beginRace = () => {
+    if (params.get('nointro')) { state = 'countdown'; countdown = 3.999; audio.countdown(); return; }
+    state = 'intro'; introT = 0;
+  };
   let raceTime = 0;
   let countdown = 0;
   let lastLabel = -1;
@@ -425,8 +437,7 @@ async function main() {
     presence?.set({ s: 'race' });
     overlay.style.display = 'none';
     audio.start();
-    state = 'countdown'; countdown = 3.999;
-    audio.countdown();
+    beginRace();
   };
   input.onAny = () => audio.start();
 
@@ -722,8 +733,7 @@ async function main() {
       hud.showLandmark(t('race.soloFallback'));
       overlay.style.display = 'none';
       audio.start();
-      state = 'countdown'; countdown = 3.999;
-      audio.countdown();
+      beginRace();
       return;
     }
     mySlot = net.mySlot;
@@ -733,8 +743,7 @@ async function main() {
     setLabel(mySlot, '');
     overlay.style.display = 'none';
     audio.start();
-    state = 'countdown'; countdown = 3.999;
-    audio.countdown();
+    beginRace();
     renderLobby();
   }
 
@@ -913,6 +922,10 @@ async function main() {
       renderer.render(scene, camera);
       return;
     }
+    if (state === 'intro') {
+      introT += dt;
+      if (introT >= INTRO_LEN) { state = 'countdown'; countdown = 3.999; audio.countdown(); }
+    }
     if (state === 'countdown') {
       const prev = Math.ceil(countdown);
       countdown -= dt;
@@ -947,8 +960,9 @@ async function main() {
       }
     }
     // カメラ
-    updateCamera(dt, pin.lookBack);
-    updateSun(player.mesh.position);
+    if (state === 'intro') introCamera(introT); else updateCamera(dt, pin.lookBack);
+    // 駅を映しているあいだは、影の範囲 (太陽の影のカメラ) を駅に合わせる (カートの群れから 150m ほど離れているため)
+    updateSun(state === 'intro' && introT < 3 ? station.facade : player.mesh.position);
     hud.update(dt, player, karts, raceTime, track, track.labels);
     audio.engineUpdate(Math.abs(player.speed), pin.throttle, player.boostTimer > 0);
     renderer.render(scene, camera);
@@ -1057,6 +1071,64 @@ async function main() {
   const orbitSpeed = Number(params.get('orbit') ?? 0);
   // ?camk=<倍率> で追従カメラを硬くする (撮影用。高速でもカートが小さくならない)
   const camStiff = Number(params.get('camk') ?? 1);
+
+  /**
+   * 発走前の演出のカメラ。t は演出の経過秒 (0 .. INTRO_LEN)。呉版の introCamera と同じ 3 段。
+   *   0-3 秒   三次駅の正面を北の駅前広場から映し、ゆっくり寄る
+   *   3-7.8 秒 カートの群れを前から映し、北の側を回り込んで後ろへ (180 度)
+   *   7.8-9 秒 自分のカートの追走カメラの位置へなめらかにつなぐ
+   * 呉版は駅を背にしたカートを映すが、三次はカートが駅のほう (東) を向いて並び、駅はスタートの
+   * 100〜160m 先の国道183号の南の広場の奥にあって道沿いの建物に隠れる。そこで駅は最初の 3 秒で見せ、
+   * カートは前から映す。国道183号は歩道のすぐ外に 3〜4 階建てが並ぶので、呉版のような半径 32m の円で
+   * 回ると建物の中を通ってしまう。道に沿って長い楕円 (前後 22m・横 12m) にして、横を通るときだけ
+   * 屋根より高く (21m) 上がる。
+   */
+  const station = miyoshiStationView(terrain);
+  function introCamera(t: number) {
+    const ease = (u: number) => u * u * (3 - 2 * u);
+    if (t < 3) {
+      // 駅舎は高さ 8m ほどの横長の建物なので、呉駅 (高さ 24m) より近くから低めに映す。
+      // 広場の東 (正面に向かって左) の手前には 3 階建てがあって駅を隠すので、西の側から寄る
+      const u = ease(t / 3);
+      const pos = station.facade.clone().addScaledVector(station.front, lerp(66, 44, u)).addScaledVector(station.right, lerp(16, 3, u));
+      pos.y += lerp(6, 2, u);
+      camera.position.copy(pos);
+      camera.lookAt(station.facade.x + station.right.x * 2, station.facade.y + 1, station.facade.z + station.right.z * 2);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      return;
+    }
+    // カートの群れの中心と、向き (前 f・左 l)
+    const c = new THREE.Vector3();
+    for (const k of karts) c.add(new THREE.Vector3(k.x, k.y, k.z));
+    c.multiplyScalar(1 / karts.length);
+    const fx = Math.cos(player.heading), fz = Math.sin(player.heading);
+    const lx = fz, lz = -fx;   // 東を向いているときは北
+    const orbit = (u: number) => {
+      const a = Math.PI * ease(u);   // 0 = 前、π = 後ろ
+      const along = Math.cos(a) * 22, side = Math.sin(a) * 12;
+      return new THREE.Vector3(c.x + fx * along + lx * side, c.y + 7 + Math.sin(a) * 14, c.z + fz * along + lz * side);
+    };
+    if (t < 7.8) {
+      const u = (t - 3) / 4.8;
+      camera.position.copy(orbit(u));
+      camera.lookAt(c.x, c.y + 2.2, c.z);
+      camera.fov = 62; camera.updateProjectionMatrix();
+      camPos.copy(camera.position);
+      camLook.set(c.x, c.y + 2.2, c.z);
+      return;
+    }
+    // 追走カメラへつなぐ (updateCamera と同じ置き方)
+    const u = ease(Math.min(1, (t - 7.8) / 1.2));
+    const chase = new THREE.Vector3(player.x - fx * 7.5, player.y + 3.2, player.z - fz * 7.5);
+    const look = new THREE.Vector3(player.x + fx * 6, player.y + 1.2, player.z + fz * 6);
+    const from = orbit(1);
+    camPos.copy(from.lerp(chase, u));
+    camLook.copy(new THREE.Vector3(c.x, c.y + 2.2, c.z).lerp(look, u));
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    camFov = lerp(62, 68, u);
+    camera.fov = camFov; camera.updateProjectionMatrix();
+  }
 
   function updateCamera(dt: number, lookBack: boolean) {
     const fx = Math.cos(player.heading), fz = Math.sin(player.heading);

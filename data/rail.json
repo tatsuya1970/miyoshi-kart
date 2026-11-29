@@ -343,6 +343,16 @@
    "headingDeg": 231,
    "excludeRadius": 0,
    "comment": "三次の鵜飼。巴橋の 70m 下流の馬洗川 (橋の上から見下ろせる所)。舟はここを中心に流れに沿って並ぶ (src/ukai.ts)。headingDeg は流れの向き (北から時計回り)。"
+  },
+  "miyoshiStation": {
+   "name": "三次駅",
+   "lat": 34.8029088,
+   "lon": 132.8561642,
+   "headingDeg": 354,
+   "excludeRadius": 0,
+   "excludeBox": [-37, 33, -14, 10],
+   "excludeAt": [[34.802926, 132.8560034]],
+   "comment": "三次駅の駅舎 (src/station.ts)。lat/lon は駅舎の正面 (北の駅前広場に向いた面) の中心で、PLATEAU の LOD1 の駅舎 2 棟の正面の角を結んだ線の中点。headingDeg は正面の向き (北から時計回り)。excludeBox は駅舎のローカル座標 [x の最小, 最大, z の最小, 最大] (+x = 正面に向かって右 = 西、+z = 正面) で、重心がこの中に入る PLATEAU の建物 (駅舎・跨線橋の階段の塔・脇の小屋) を消す。excludeAt はその点を含む PLATEAU の建物を消す: 駅前広場を囲む幅 2〜4m・長さ 150m の細長い上屋 (運輸倉庫施設)。LOD1 では高さ 6m の壁になって駅舎の正面を隠すので消し、ひさしは駅舎のモデルで描く。"
   }
  }
 }
