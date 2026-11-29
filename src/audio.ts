@@ -58,6 +58,17 @@ export class AudioSystem {
   boost() { this.beep(200, 0.5, 'sawtooth', 0.3, 900); }
   hit() { this.beep(120, 0.4, 'sawtooth', 0.35, -80); }
   bump() { this.beep(90, 0.12, 'square', 0.2); }
+  // もののけの攻撃 (src/mononoke.ts)
+  /** 火の玉が口や手に灯った (ひゅう…と上がる) */
+  yokaiCharge() { this.beep(260, 0.45, 'sine', 0.2, 420); }
+  /** 火の玉を放った */
+  yokaiFire() { this.beep(820, 0.45, 'triangle', 0.22, -560); }
+  /** 火の玉が道に落ちて弾けた */
+  yokaiPop() { this.beep(180, 0.25, 'sawtooth', 0.15, -110); }
+  /** 大首のうなり (道へ落ちてくる合図) */
+  okubiRoar() { this.beep(95, 0.9, 'sawtooth', 0.3, -45); this.beep(142, 0.9, 'sawtooth', 0.15, -60); }
+  /** 大首が道に落ちた */
+  okubiSlam() { this.beep(55, 0.5, 'square', 0.4, -25); }
   lap() { this.beep(523, 0.15, 'square', 0.25); setTimeout(() => this.beep(659, 0.15, 'square', 0.25), 150); setTimeout(() => this.beep(784, 0.3, 'square', 0.25), 300); }
   finish() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.beep(f, 0.35, 'square', 0.3), i * 180)); }
   /** 対戦相手が来た合図 (短いファンファーレ)。ロビーで待っているときに鳴らす */

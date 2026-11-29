@@ -141,6 +141,9 @@ const JA: Dict = {
   'race.go': 'GO!',
   'race.tram': '踏切に注意!',
   'race.mononoke': 'からかさおばけに化かされた!',
+  'race.okubi': '大首にかじられた!',
+  'race.chochin': 'ちょうちんの火の玉!',
+  'race.hitotsume': '一つ目入道の鬼火!',
   'race.soloFallback': '接続が間に合わないので 1 人で走ります',
 
   'q.high': '高 (専用GPU向け)',
@@ -242,6 +245,9 @@ const EN: Dict = {
   'race.go': 'GO!',
   'race.tram': 'Watch the level crossing!',
   'race.mononoke': 'Bewitched by a hopping umbrella yokai!',
+  'race.okubi': 'Bitten by the giant face!',
+  'race.chochin': "Scorched by a lantern ghost's fireball!",
+  'race.hitotsume': "Hit by the one-eyed monk's will-o'-wisp!",
   'race.soloFallback': 'Could not connect in time. Racing solo.',
 
   'q.high': 'High (discrete GPU)',

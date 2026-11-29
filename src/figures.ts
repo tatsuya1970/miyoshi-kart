@@ -7,6 +7,7 @@
 //   一つ目入道       大きな一つ目の坊主
 //   からかさおばけ   一本足で跳ねる傘
 //   ちょうちんおばけ 口の裂けた提灯
+//   鬼火・火の玉     しずく形の炎の絵 (点やスプライトに貼る)
 //   鵜               黒い体に長い首、頬の白い鵜飼の鵜 (泳ぐ姿と飛ぶ姿)
 //
 // 向きはどれもローカルの +z が正面、+y が上。
@@ -269,17 +270,30 @@ export function makeChochin(): THREE.Group {
 /**
  * 鬼火の点。上へ細く伸びる青い炎 (しずく形) に、淡い青のにじみを重ねる。
  * 明るい朝の空の前でも青く見えるよう、芯も白ではなく水色にしてある。
+ * 一つ目入道が投げる鬼火も同じ絵 (src/mononoke.ts)。
  */
 export function makeOnibiTexture(): THREE.Texture {
+  return flameTexture(['rgba(70,150,255,0.45)', 'rgba(40,90,255,0)'],
+    ['rgba(205,240,255,1)', 'rgba(110,195,255,0.95)', 'rgba(45,110,240,0.75)', 'rgba(30,70,220,0.2)']);
+}
+
+/** ちょうちんおばけが吐く火の玉。鬼火と同じ形の、橙の炎 */
+export function makeFireballTexture(): THREE.Texture {
+  return flameTexture(['rgba(255,150,50,0.5)', 'rgba(255,90,20,0)'],
+    ['rgba(255,250,215,1)', 'rgba(255,200,80,0.95)', 'rgba(245,100,30,0.8)', 'rgba(200,40,20,0.2)']);
+}
+
+/** しずく形の炎。halo はにじみの [中心, 外側]、fire は炎の芯から縁への 4 色 */
+function flameTexture(halo: [string, string], fire: [string, string, string, string]): THREE.Texture {
   const S = 64;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const x = c.getContext('2d')!;
   // にじみ
-  const halo = x.createRadialGradient(32, 40, 0, 32, 40, 30);
-  halo.addColorStop(0, 'rgba(70,150,255,0.45)');
-  halo.addColorStop(1, 'rgba(40,90,255,0)');
-  x.fillStyle = halo;
+  const h = x.createRadialGradient(32, 40, 0, 32, 40, 30);
+  h.addColorStop(0, halo[0]);
+  h.addColorStop(1, halo[1]);
+  x.fillStyle = h;
   x.fillRect(0, 0, S, S);
   // 炎 (下が丸く、上がとがる)
   x.beginPath();
@@ -288,12 +302,12 @@ export function makeOnibiTexture(): THREE.Texture {
   x.bezierCurveTo(45, 55, 19, 55, 17, 42);
   x.bezierCurveTo(15, 28, 27, 18, 32, 4);
   x.closePath();
-  const fire = x.createRadialGradient(32, 42, 0, 32, 38, 22);
-  fire.addColorStop(0, 'rgba(205,240,255,1)');
-  fire.addColorStop(0.35, 'rgba(110,195,255,0.95)');
-  fire.addColorStop(0.8, 'rgba(45,110,240,0.75)');
-  fire.addColorStop(1, 'rgba(30,70,220,0.2)');
-  x.fillStyle = fire;
+  const f = x.createRadialGradient(32, 42, 0, 32, 38, 22);
+  f.addColorStop(0, fire[0]);
+  f.addColorStop(0.35, fire[1]);
+  f.addColorStop(0.8, fire[2]);
+  f.addColorStop(1, fire[3]);
+  x.fillStyle = f;
   x.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

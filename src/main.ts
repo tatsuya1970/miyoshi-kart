@@ -14,7 +14,7 @@ import { buildRail, type RailSystem } from './rail';
 import { Parks } from './parks';
 import { buildTomoeBridge, landmarkBlocksBuilding } from './landmarks';
 import { Ukai } from './ukai';
-import { Mononoke } from './mononoke';
+import { Mononoke, YOKAI_HIT, type AttackEvent } from './mononoke';
 import { loadLod2 } from './lod2';
 import { rng, lerp, clamp, assetUrl, WAYPOINTS, llToXZ } from './geo';
 import { resolveQuality, saveQuality, allPresets, type QualityLevel } from './quality';
@@ -956,7 +956,10 @@ async function main() {
     if (racing) raceTime += dt;
     rail.update(dt);
     ukai?.update(dt);
-    mononoke?.update(dt, raceTime, player, camera.position);
+    // もののけは自分のカートを攻撃してくる (レース中、ゴールするまで)。
+    // 当たったかは自分の画面で決め、onHit で全員へ配る (気動車との接触と同じ)
+    const foe = state === 'race' && !player.finished ? player : null;
+    if (mononoke) for (const a of mononoke.update(dt, raceTime, player, camera.position, foe)) onYokaiAttack(a);
     for (const k of karts) {
       // 他人が動かしているカートは受信位置へ寄せるだけ (物理を回すと相手とずれる)
       if (!isLocal(k)) { k.netApply(dt, track); continue; }
@@ -1024,6 +1027,21 @@ async function main() {
     for (const l of track.labels) {
       const d = track.wrap(player.trackIdx - l.idx);
       if (d >= 0 && d < 6 && lastLabel !== l.idx && racing) { lastLabel = l.idx; hud.showLandmark(l.name); }
+    }
+  }
+
+  /** もののけの攻撃 (src/mononoke.ts) を音・表示・スピンに変える。狙われるのは自分のカートだけ */
+  function onYokaiAttack(a: AttackEvent) {
+    if (a.type === 'warn') {
+      // 文字は出さない (大きな文字が落ちてくる大首を隠してしまう)。うなり声と路面の赤い輪で知らせる
+      if (a.kind === 'okubi') audio.okubiRoar(); else audio.yokaiCharge();
+    } else if (a.type === 'launch') audio.yokaiFire();
+    else if (a.type === 'impact') { if (a.kind === 'okubi') audio.okubiSlam(); else audio.yokaiPop(); }
+    else {
+      const p = YOKAI_HIT[a.kind];
+      player.spinTimer = p.spin; player.drifting = 0; player.speed *= p.keep;
+      itemEvents.onHit(player, null);
+      hud.showLandmark(t(`race.${a.kind}`));
     }
   }
 
