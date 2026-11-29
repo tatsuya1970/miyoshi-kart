@@ -16,6 +16,7 @@ import { buildTomoeBridge, landmarkBlocksBuilding } from './landmarks';
 import { Ukai } from './ukai';
 import { Mononoke, YOKAI_HIT, type AttackEvent } from './mononoke';
 import { loadLod2 } from './lod2';
+import { PLACES, preloadPlacePhotos } from './places';
 import { rng, lerp, clamp, assetUrl, WAYPOINTS, llToXZ } from './geo';
 import { resolveQuality, saveQuality, allPresets, type QualityLevel } from './quality';
 import { t, lang, isJa, setLang, applyDomLang } from './i18n';
@@ -399,6 +400,7 @@ async function main() {
 
   loaded = true;
   report('load', 'ready', { ms: Math.round(performance.now()) });
+  preloadPlacePhotos();   // 紹介の看板の写真 (9 枚で 700KB ほど)。読み込みの後で、発走までに
   startBtn.disabled = false;
   startBtn.textContent = t('btn.solo');
   setupRankingButton();   // トップ画面のランキングのボタン
@@ -1023,10 +1025,14 @@ async function main() {
     // 順位
     const order = [...karts].sort((a, b) => (a.finished && b.finished) ? a.finishTime - b.finishTime : a.finished ? -1 : b.finished ? 1 : b.progress - a.progress);
     order.forEach((k, i) => (k.rank = i + 1));
-    // 地名表示
+    // 地名表示。紹介のある経由地は、写真付きの看板を出す (src/places.ts)
     for (const l of track.labels) {
       const d = track.wrap(player.trackIdx - l.idx);
-      if (d >= 0 && d < 6 && lastLabel !== l.idx && racing) { lastLabel = l.idx; hud.showLandmark(l.name); }
+      if (d >= 0 && d < 6 && lastLabel !== l.idx && racing) {
+        lastLabel = l.idx;
+        const place = PLACES[l.key];
+        if (place) hud.showPlace(l.name, l.sub, place); else hud.showLandmark(l.name);
+      }
     }
   }
 

@@ -145,6 +145,8 @@ const JA: Dict = {
   'race.chochin': 'ちょうちんの火の玉!',
   'race.hitotsume': '一つ目入道の鬼火!',
   'race.soloFallback': '接続が間に合わないので 1 人で走ります',
+  'place.photo': '写真',
+  'place.gameView': 'ゲーム画面',
 
   'q.high': '高 (専用GPU向け)',
   'q.medium': '中 (内蔵GPU向け)',
@@ -249,6 +251,8 @@ const EN: Dict = {
   'race.chochin': "Scorched by a lantern ghost's fireball!",
   'race.hitotsume': "Hit by the one-eyed monk's will-o'-wisp!",
   'race.soloFallback': 'Could not connect in time. Racing solo.',
+  'place.photo': 'Photo',
+  'place.gameView': 'In-game view',
 
   'q.high': 'High (discrete GPU)',
   'q.medium': 'Medium (integrated GPU)',

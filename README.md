@@ -253,6 +253,15 @@ trystero 0.25 は同じ appId なら部屋をまたいで WebRTC 接続を共有
 
 位置は `data/rail.json` の `landmarks` にあります（`tools/build_rail.mjs` は `landmarks` を書き換えません）。巴橋のアーチの形（径間の数・高さ）は実物を測ったものではなく、朱色のアーチ橋という見た目を表したものです。
 
+## 経由地の紹介の看板
+
+経由地（三次駅・三次市役所・巴橋・三次本通り・三次もののけミュージアム・尾関山公園・祝橋・ことぶき橋・十日市）を通ると、写真と短い紹介文を載せた大きな看板が画面の右に 4.5 秒出ます（スマホでは左上に横長で）。地名の帯はこの看板に置き換わります。
+
+- **写真は Wikimedia Commons の自由ライセンスのもの**です（CC0・パブリックドメイン・CC BY・CC BY-SA）。看板の下に撮影者とライセンスを出し、元の写真・撮影者・加工内容は [DATA_LICENSE.md](DATA_LICENSE.md) にまとめてあります。Commons に写真が無いことぶき橋だけは、このゲームの画面（南の河原から北を見る）で代えています。
+- 写真は `public/photos/` の 800×450（16:9）の JPEG（9 枚で 700KB ほど）。読み込みが終わった後に先に読んでおくので、看板が出たときに写真が空のままにはなりません。
+- 紹介文と写真の対応は `src/places.ts` の `PLACES`（キーは `data/course.json` の経由地の `name`）。紹介文の多くはこの README のコースの説明と Commons の写真の説明によりますが、三江線が 2018 年まで出ていたこと・三次市の 2004 年の合併・鵜飼が夏の夜であることはそれ以外の一般の情報です。
+- 写真を差し替えるときは、Commons で自由ライセンスか確かめてから 16:9 に切り抜いて縮め、`PLACES` の `credit` と DATA_LICENSE.md の表を直してください。
+
 ## もののけと鵜飼
 
 三次は稲生物怪録（江戸時代、三次藩の稲生平太郎が 30 日のあいだ毎晩もののけに出会った話）の舞台で、馬洗川では鵜飼が続いています。どちらもコース沿いに独自モデルで出しています（モデルは `src/figures.ts`、置き方と動きは `src/mononoke.ts` と `src/ukai.ts`）。
@@ -501,7 +510,9 @@ src/net.ts        オンライン対戦 (サーバー無しの P2P, WebRTC) と�
 src/i18n.ts       日本語 / 英語の切り替え
 src/kart.ts       カート物理・モデル・AI
 src/items.ts      アイテムボックス・コイン・オイル・ボール
-src/hud.ts        HUD・ミニマップ
+src/hud.ts        HUD・ミニマップ・経由地の紹介の看板
+src/places.ts     経由地の紹介の看板の中身 (写真・紹介文・写真のクレジット)
+public/photos/    紹介の看板の写真 (Wikimedia Commons。DATA_LICENSE.md)
 src/audio.ts      WebAudio 効果音
 src/main.ts       シーン構築・レース進行
 ```
@@ -512,5 +523,6 @@ src/main.ts       シーン構築・レース進行
 | --- | --- |
 | ソースコード (`src/`, `tools/`, `index.html`) | MIT — [LICENSE](LICENSE) |
 | 3D 都市データ (`public/data/`, `data/`) | CC BY 4.0 — [DATA_LICENSE.md](DATA_LICENSE.md) |
+| 経由地の紹介の看板の写真 (`public/photos/`) | 写真ごとに CC0・パブリックドメイン・CC BY・CC BY-SA — [DATA_LICENSE.md](DATA_LICENSE.md) |
 
 データの出典は国土交通省「3D都市モデル（Project PLATEAU）三次市（2022年度）」、ルート計画・川の中心線・鉄道の線形・公園の輪郭は © OpenStreetMap contributors (ODbL) です。加工内容の一覧は [DATA_LICENSE.md](DATA_LICENSE.md) にあります。
