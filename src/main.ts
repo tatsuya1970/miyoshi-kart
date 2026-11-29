@@ -30,9 +30,9 @@ installErrorHandlers();
 // 本体が動き出した印。index.html の起動の見張りが、これが立たないまま時間が過ぎると案内を出す
 (window as unknown as { __booted?: boolean }).__booted = true;
 
-// 1 周約 6km × 3 周 = 18km (松江版は 9.6km × 2 周、広島版は 7.3km × 2 周)。
-// 1 周が短いので 3 周にして、ほかの街と同じくらいの長さのレースにしてある。
-const LAPS = 3;
+// 1 周約 6km × 2 周 = 12km (松江版は 9.6km × 2 周、広島版は 7.3km × 2 周)。
+// ほかの周回コースと同じく 2 周にしてある。
+const LAPS = 2;
 // AI の名前は三次の名物から (稲生物怪録のもののけ、鵜飼、ワニ料理、ピオーネ、鮎、霧の海、唐麺焼)。
 // もののけと鵜飼のカートは乗り手の姿も変えてある (kart.ts の rider)
 const RACERS: RacerDef[] = [
