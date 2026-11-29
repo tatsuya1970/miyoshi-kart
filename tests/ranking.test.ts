@@ -81,7 +81,7 @@ describe('ランキング (Worker 側)', () => {
     expect(cleanTime('matsue', 400.123)).toBe(400.12);
     expect(cleanTime('matsue', 100)).toBeNull();      // 松江 19.2 km を 100 秒は無理
     expect(cleanTime('fukuyama', 190)).toBeNull();
-    expect(cleanTime('miyoshi', 170)).toBeNull();      // 三次 18 km を 170 秒は無理
+    expect(cleanTime('miyoshi', 110)).toBeNull();      // 三次 12 km を 110 秒は無理
     expect(cleanTime('miyoshi', 200)).toBe(200);
     expect(cleanTime('hiroshima', 150)).toBe(150);
     expect(cleanTime('matsue', 4000)).toBeNull();
